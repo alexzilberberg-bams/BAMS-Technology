@@ -57,6 +57,21 @@ export function versionAssetRefs(text, versions) {
   return out;
 }
 
+/**
+ * Keep runtime template bindings out of crawlers' link discovery. A template
+ * attribute like href="{{ item.href }}" is a perfectly good binding for
+ * support.js, but Googlebot reads it as a link to /%7B%7B%20item.href%20%7D%7D
+ * and reports a 404. support.js maps `sc-camel-<name>` back to `<name>` when it
+ * compiles a template, so renaming URL attributes whose value is (or contains)
+ * a {{ }} binding gives the same rendered page with nothing crawlable in the
+ * source. Literal URLs are left alone.
+ */
+export const URL_ATTRS = ['href', 'src', 'srcset', 'action', 'poster', 'data'];
+export function inertUrlBindings(template) {
+  const re = new RegExp(`(\\s)(${URL_ATTRS.join('|')})(\\s*=\\s*)("[^"]*\\{\\{[^"]*"|'[^']*\\{\\{[^']*')`, 'gi');
+  return template.replace(re, (_, sp, name, eq, val) => `${sp}sc-camel-${name.toLowerCase()}${eq}${val}`);
+}
+
 /** Every HTML page of the site (components such as *.dc.html are not pages). */
 export function listPages(srcDir) {
   const pages = readdirSync(srcDir).filter((f) => f.endsWith('.html') && !f.endsWith('.dc.html'));
@@ -312,7 +327,7 @@ function assemble(page, meta, schemas) {
     // The canonical is already in the static <head>. Drop the <helmet> copy from
     // the runtime template, or support.js appends a second one when it hydrates.
     const template = dc.template.replace(/^[ \t]*<link\s+rel="canonical"[^>]*>[ \t]*\r?\n?/gim, '');
-    const block = `<template id="dc-src">${dc.openTag}${template}</x-dc></template>\n<div id="dc-static">${page.html}</div>\n${SWAP_SCRIPT}`;
+    const block = `<template id="dc-src">${dc.openTag}${inertUrlBindings(template)}</x-dc></template>\n<div id="dc-static">${page.html}</div>\n${SWAP_SCRIPT}`;
     html = html.slice(0, dc.start) + block + html.slice(dc.end);
   }
   return html;
@@ -358,7 +373,7 @@ export async function build({ srcDir = ROOT, outDir = join(ROOT, 'dist'), buildD
   // Components that support.js fetches at runtime import data too.
   for (const comp of STATIC_ASSETS.filter((a) => a.endsWith('.dc.html'))) {
     const dest = join(outDir, comp);
-    writeFileSync(dest, versionAssetRefs(readFileSync(dest, 'utf8'), versions));
+    writeFileSync(dest, inertUrlBindings(versionAssetRefs(readFileSync(dest, 'utf8'), versions)));
   }
   writeSitemap(srcDir, outDir, pages);
   log(`Built ${pages.length} pages into ${relative(process.cwd(), outDir) || outDir}`);

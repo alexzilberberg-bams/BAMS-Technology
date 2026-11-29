@@ -1,1 +1,23 @@
 /index.html  /  301
+
+# Old and guessable URLs that would otherwise 404 (Search Console, 2026-11-29).
+# Early legal page names, before terms-of-service / privacy-policy.
+/terms                     /terms-of-service  301
+/terms.html                /terms-of-service  301
+/privacy                   /privacy-policy    301
+/privacy.html              /privacy-policy    301
+# Design-component source names used by early builds of the site.
+/index.dc.html             /                  301
+/case-studies.dc.html      /case-studies      301
+/partners.dc.html          /partners          301
+/terms-of-service.dc.html  /terms-of-service  301
+/privacy-policy.dc.html    /privacy-policy    301
+/ServicePage.html          /                  301
+# Case studies live at /case-study/<key>; the index is /case-studies.
+/case-study                /case-studies      301
+/case-study/               /case-studies      301
+/case-studies/publishing   /case-study/publishing  301
+/case-studies/cardiology   /case-study/cardiology  301
+/case-studies/pawn-shop    /case-study/pawn-shop   301
+/contact                   /contact-us        301
+/services                  /#services-section 301

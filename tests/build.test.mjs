@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { assetVersions, build, listPages, routeFor, STATIC_ASSETS, versionAssetRefs } from '../scripts/build.mjs';
+import { assetVersions, build, inertUrlBindings, listPages, routeFor, STATIC_ASSETS, versionAssetRefs } from '../scripts/build.mjs';
 import { evalAttr, parse, render, resolve as resolveExpr } from '../scripts/lib/template.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -294,5 +294,40 @@ describe('dist output', () => {
   test('every service has a distinct icon', async () => {
     const { services } = await import(join(ROOT, 'bams-data.js'));
     assert.equal(new Set(services.map((s) => s.icon)).size, services.length);
+  });
+});
+
+describe('no crawlable 404 links (Search Console, 2026-11-29)', () => {
+  test('inertUrlBindings renames bound URL attributes and leaves literal ones', () => {
+    const src = `<a href="{{ item.href }}" class="x"><img src='{{p.logoUrl}}'><a href="/contact-us"><a href="mailto:{{ e }}"><a data-href="{{ a }}">`;
+    assert.equal(inertUrlBindings(src), `<a sc-camel-href="{{ item.href }}" class="x"><img sc-camel-src='{{p.logoUrl}}'><a href="/contact-us"><a sc-camel-href="mailto:{{ e }}"><a data-href="{{ a }}">`);
+  });
+
+  test('no href/src anywhere in dist holds a {{ }} placeholder, templates included', () => {
+    for (const f of [...pages, 'ServicePage.dc.html']) {
+      const bad = read(f).match(/\s(?:href|src|srcset|action|poster)\s*=\s*["'][^"']*\{\{[^"']*["']/i);
+      assert.ok(!bad, `${f}: crawlable placeholder ${bad && bad[0]}`);
+    }
+  });
+
+  test('every _redirects rule points at a page that exists', () => {
+    const routes = new Set(pages.map(routeFor));
+    for (const line of read('_redirects').split('\n')) {
+      if (!line.trim() || line.startsWith('#')) continue;
+      const [from, to, code] = line.trim().split(/\s+/);
+      assert.equal(code, '301', `${from}: not a 301`);
+      assert.ok(routes.has(to.split('#')[0]), `${from} -> ${to}: no such page`);
+      assert.ok(!routes.has(from), `${from}: redirect shadows a live page`);
+    }
+  });
+
+  test('every internal link in rendered pages points at a real page or asset', () => {
+    const routes = new Set(pages.map(routeFor));
+    for (const p of pages) {
+      for (const [, href] of visible(read(p)).matchAll(/\shref="(\/[^"#?]*)/g)) {
+        const ok = routes.has(href) || existsSync(join(out, href));
+        assert.ok(ok, `${p}: broken link ${href}`);
+      }
+    }
   });
 });

@@ -1,4 +1,6 @@
 User-agent: *
 Allow: /
+# Cloudflare's email-obfuscation endpoint; it 404s when crawled directly.
+Disallow: /cdn-cgi/
 
 Sitemap: https://bamstechnology.com/sitemap.xml
